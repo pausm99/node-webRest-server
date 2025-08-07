@@ -3,3 +3,9 @@ keys/
 .env
 
 .DS_Store
+
+/postgres
+
+/src/generated/prisma
+
+dist/

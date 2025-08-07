@@ -1,22 +1,6 @@
 import { Request, Response } from 'express'
-
-const todos = [
-	{
-		id: 1,
-		title: 'Buy milk',
-		completedAt: new Date(),
-	},
-	{
-		id: 2,
-		title: 'Buy bread',
-		completedAt: new Date(),
-	},
-	{
-		id: 3,
-		title: 'Buy eggs',
-		completedAt: null,
-	},
-]
+import { prisma } from '../../data/postgres'
+import { CreateTodoDTO, UpdateTodoDTO } from '../../domain/DTOs'
 
 export class TodosController {
 	/**
@@ -24,11 +8,13 @@ export class TodosController {
 	 */
 	constructor() {}
 
-	public getTodos = (req: Request, res: Response) => {
+	public getTodos = async (req: Request, res: Response) => {
+		const todos = await prisma.todo.findMany()
+
 		return res.json(todos)
 	}
 
-	public getTododById = (req: Request, res: Response) => {
+	public getTododById = async (req: Request, res: Response) => {
 		const id = req.params.id
 
 		if (isNaN(Number(id))) {
@@ -37,7 +23,11 @@ export class TodosController {
 			})
 		}
 
-		const todo = todos.find(todo => todo.id === Number(id))
+		const todo = await prisma.todo.findFirst({
+			where: {
+				id: Number(id),
+			},
+		})
 
 		if (!todo) {
 			return res.status(404).json({
@@ -48,37 +38,37 @@ export class TodosController {
 		return res.json(todo)
 	}
 
-	public createTodo = (req: Request, res: Response) => {
-		const { title } = req.body
+	public createTodo = async (req: Request, res: Response) => {
+		const [error, createTodoDTO] = CreateTodoDTO.create(req.body)
 
-		if (!title) {
+		if (error) {
 			return res.status(400).json({
-				error: 'Title is required',
+				error,
 			})
 		}
 
-		const newTodo = {
-			id: todos.length + 1,
-			title,
-			completedAt: null,
-		}
+		const todo = await prisma.todo.create({
+			data: createTodoDTO!,
+		})
 
-		todos.push(newTodo)
-
-		return res.status(201).json(newTodo)
+		return res.status(201).json(todo)
 	}
 
-	public updateTodo = (req: Request, res: Response) => {
-		const { id } = req.params
-		const { title, completedAt } = req.body
+	public updateTodo = async (req: Request, res: Response) => {
+		const id = +req.params.id
+		const [error, updateTodoDTO] = UpdateTodoDTO.create({ ...req.body, id })
 
-		if (isNaN(Number(id))) {
+		if (error) {
 			return res.status(400).json({
-				error: `Invalid id: ${id} is not a number`,
+				error,
 			})
 		}
 
-		const todo = todos.find(todo => todo.id === Number(id))
+		const todo = await prisma.todo.findFirst({
+			where: {
+				id: Number(id),
+			},
+		})
 
 		if (!todo) {
 			return res.status(404).json({
@@ -86,13 +76,17 @@ export class TodosController {
 			})
 		}
 
-		todo.title = title || todo.title
-		todo.completedAt = completedAt === 'null' ? null : new Date(completedAt || todo.completedAt)
+		const updatedTodo = await prisma.todo.update({
+			where: {
+				id: Number(id),
+			},
+			data: updateTodoDTO!.values,
+		})
 
-		return res.json(todo)
+		return res.status(200).json(updatedTodo)
 	}
 
-	public deleteTodo = (req: Request, res: Response) => {
+	public deleteTodo = async (req: Request, res: Response) => {
 		const { id } = req.params
 
 		if (isNaN(Number(id))) {
@@ -101,16 +95,24 @@ export class TodosController {
 			})
 		}
 
-		const todoIndex = todos.findIndex(todo => todo.id === Number(id))
+		const todo = await prisma.todo.findFirst({
+			where: {
+				id: Number(id),
+			},
+		})
 
-		if (todoIndex === -1) {
+		if (!todo) {
 			return res.status(404).json({
 				error: `TODO with id ${id} not found`,
 			})
 		}
 
-		todos.splice(todoIndex, 1)
+		const deletedTodo = await prisma.todo.delete({
+			where: {
+				id: Number(id),
+			},
+		})
 
-		return res.status(204).json()
+		deletedTodo ? res.json(deletedTodo) : res.status(400).json({ error: `TODO with id ${id} not found` })
 	}
 }
