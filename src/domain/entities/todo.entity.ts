@@ -11,8 +11,8 @@ export class TodoEntity {
 		if (!id) throw new Error('Id is required')
 		if (!title) throw new Error('Title is required')
 
-        let newCompletedAt
-        if (completedAt) {
+        let newCompletedAt = null
+        if (completedAt !== null && completedAt !== undefined) {
             newCompletedAt = new Date(completedAt)
             if (isNaN(newCompletedAt.getTime())) throw new Error('CompletedAt is not a valid date')
         }

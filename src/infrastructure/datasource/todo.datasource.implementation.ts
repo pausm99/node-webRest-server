@@ -1,14 +1,13 @@
 import { prisma } from '../../data/postgres'
-import { CreateTodoDTO, TodoDataSource, TodoEntity, UpdateTodoDTO } from '../../domain'
+import { CreateTodoDTO, CustomError, TodoDataSource, TodoEntity, UpdateTodoDTO } from '../../domain'
 
 export class TodoDataSourceImplementation extends TodoDataSource {
-
 	async create(createTodoDTO: CreateTodoDTO): Promise<TodoEntity> {
 		const todo = await prisma.todo.create({
 			data: createTodoDTO!,
 		})
 
-        return TodoEntity.fromObject(todo)
+		return TodoEntity.fromObject(todo)
 	}
 
 	async getAll(): Promise<TodoEntity[]> {
@@ -23,7 +22,7 @@ export class TodoDataSourceImplementation extends TodoDataSource {
 			},
 		})
 
-		if (!todo) throw new Error(`Todo with id ${id} not found`)
+		if (!todo) throw new CustomError(`Todo with id ${id} not found`, 404)
 		return TodoEntity.fromObject(todo)
 	}
 
